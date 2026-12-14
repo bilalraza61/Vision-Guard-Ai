@@ -19,6 +19,7 @@ from ..models.events import (
     DBIncidentNote, IncidentNoteCreate,
     IncidentAcknowledgeRequest, IncidentResolveRequest
 )
+import hmac
 import os
 import sys
 import time
@@ -26,11 +27,13 @@ import uuid
 from typing import Optional, List
 
 import redis as sync_redis
-from fastapi import APIRouter, HTTPException, Query, Path
+from fastapi import APIRouter, Depends, HTTPException, Query, Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
+
+from ..auth import CurrentUser, get_current_user, require_operator
 
 router = APIRouter(tags=["Events & Alerts"])
 logger = get_logger(__name__)
@@ -39,6 +42,7 @@ _ACTION_SOURCE_LABELS = {
     "dashboard": "Dashboard",
     "email": "Email",
     "whatsapp": "WhatsApp",
+    "mobile": "Mobile App",
 }
 
 
@@ -64,15 +68,17 @@ def _validate_public_token(event_id: str, token: str) -> None:
                 status_code=401,
                 detail="Access link has expired. Please ask the security team to re-send the alert."
             )
-        if stored_token != token:
+        if not hmac.compare_digest(str(stored_token), str(token)):
             raise HTTPException(status_code=401, detail="Invalid access token")
     except HTTPException:
         raise
     except Exception as e:
-        logger.warning(f"Redis token validation failed for event {event_id}: {e} — falling back to length check")
-        # Graceful fallback: if Redis is down, allow access (don't lock out security guards)
-        if not token or len(token) < 10:
-            raise HTTPException(status_code=401, detail="Invalid access token")
+        # Fail closed: without Redis the token cannot be checked.
+        logger.error(f"Redis token validation failed for event {event_id}: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Cannot verify the access link right now. Please try again shortly.",
+        )
 
 
 def _normalize_action_source(source: Optional[str]) -> str:
@@ -102,7 +108,7 @@ def get_alert_repo() -> AlertRepository:
     return _alert_repo
 
 
-@router.get("/events", response_model=DBEventListResponse)
+@router.get("/events", dependencies=[Depends(get_current_user)], response_model=DBEventListResponse)
 async def list_events(
     limit: int = Query(default=50, ge=1, le=100,
                        description="Max events to return"),
@@ -150,13 +156,13 @@ async def list_events(
     )
 
 
-@router.get("/events/stats", response_model=dict)
+@router.get("/events/stats", dependencies=[Depends(get_current_user)], response_model=dict)
 async def get_event_stats() -> dict:
     reader = get_db_reader()
     return await reader.get_stats()
 
 
-@router.get("/events/{event_id}/evidence", response_model=dict)
+@router.get("/events/{event_id}/evidence", dependencies=[Depends(get_current_user)], response_model=dict)
 async def get_event_evidence(
     event_id: str = Path(..., description="Event UUID")
 ) -> dict:
@@ -246,7 +252,7 @@ async def get_event_evidence(
         return {**empty, "error": str(e)}
 
 
-@router.get("/events/{event_id}", response_model=DBEvent)
+@router.get("/events/{event_id}", dependencies=[Depends(get_current_user)], response_model=DBEvent)
 async def get_event(
     event_id: str = Path(..., description="Event UUID")
 ) -> DBEvent:
@@ -263,7 +269,7 @@ async def get_event(
     return DBEvent(**event)
 
 
-@router.get("/alerts", response_model=DBAlertListResponse)
+@router.get("/alerts", dependencies=[Depends(get_current_user)], response_model=DBAlertListResponse)
 async def list_alerts(
     limit: int = Query(default=50, ge=1, le=100,
                        description="Max alerts to return"),
@@ -308,7 +314,7 @@ async def list_alerts(
     )
 
 
-@router.get("/alerts/{alert_id}", response_model=DBAlert)
+@router.get("/alerts/{alert_id}", dependencies=[Depends(get_current_user)], response_model=DBAlert)
 async def get_alert(
     alert_id: str = Path(..., description="Alert UUID")
 ) -> DBAlert:
@@ -325,7 +331,7 @@ async def get_alert(
     return DBAlert(**alert)
 
 
-@router.get("/events/{event_id}/notes", response_model=List[DBIncidentNote])
+@router.get("/events/{event_id}/notes", dependencies=[Depends(get_current_user)], response_model=List[DBIncidentNote])
 async def list_incident_notes(
     event_id: str = Path(..., description="Event UUID")
 ) -> List[DBIncidentNote]:
@@ -354,9 +360,12 @@ async def list_incident_notes(
 @router.post("/events/{event_id}/notes", response_model=DBIncidentNote)
 async def create_incident_note(
     payload: IncidentNoteCreate,
-    event_id: str = Path(..., description="Event UUID")
+    event_id: str = Path(..., description="Event UUID"),
+    user: CurrentUser = Depends(require_operator),
 ) -> DBIncidentNote:
     """Add a post-resolution follow-up note to an incident."""
+    # Record the verified user, not a client-supplied name.
+    payload.user_name = user.display_name
     # Verify event exists first
     reader = get_db_reader()
     event = await reader.get_event(event_id)
@@ -399,9 +408,11 @@ async def create_incident_note(
 @router.put("/events/{event_id}/acknowledge", response_model=DBEvent)
 async def acknowledge_incident(
     payload: IncidentAcknowledgeRequest,
-    event_id: str = Path(..., description="Event UUID")
+    event_id: str = Path(..., description="Event UUID"),
+    user: CurrentUser = Depends(require_operator),
 ) -> DBEvent:
     """Acknowledge an active event."""
+    payload.user_name = user.display_name
     reader = get_db_reader()
     event = await reader.get_event(event_id)
     if event is None:
@@ -460,9 +471,11 @@ async def acknowledge_incident(
 @router.put("/events/{event_id}/resolve", response_model=DBEvent)
 async def resolve_incident(
     payload: IncidentResolveRequest,
-    event_id: str = Path(..., description="Event UUID")
+    event_id: str = Path(..., description="Event UUID"),
+    user: CurrentUser = Depends(require_operator),
 ) -> DBEvent:
     """Resolve an event."""
+    payload.user_name = user.display_name
     reader = get_db_reader()
     event = await reader.get_event(event_id)
     if event is None:

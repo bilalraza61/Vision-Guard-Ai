@@ -16,10 +16,25 @@ from pathlib import Path
 from typing import List, Optional
 
 import redis
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from ..core.config import get_settings
+from ..auth import get_current_user
+
+
+async def media_access(
+    request: Request,
+    access_token: Optional[str] = Query(default=None, include_in_schema=False),
+    event_id: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
+) -> None:
+    """Signed-in users, or a valid public incident link (event_id + token)."""
+    if event_id and token:
+        from .events import _validate_public_token
+        _validate_public_token(event_id, token)  # raises 401 if invalid
+        return
+    await get_current_user(request, access_token)
 
 router = APIRouter(prefix="/detections", tags=["Detections"])
 
@@ -65,7 +80,7 @@ def _parse_filename(filename: str) -> dict:
     }
 
 
-@router.get("/latest")
+@router.get("/latest", dependencies=[Depends(get_current_user)])
 async def list_latest_detections(
     model: Optional[str] = Query(None, description="Filter by model type: weapon, fire, fall"),
     limit: int = Query(20, ge=1, le=100, description="Maximum number of images to return"),
@@ -99,7 +114,7 @@ async def list_latest_detections(
     }
 
 
-@router.get("/images/{filename}")
+@router.get("/images/{filename}", dependencies=[Depends(media_access)])
 async def serve_detection_image(filename: str):
     """Serve a detection image file."""
     if ".." in filename or "/" in filename or "\\" in filename:
@@ -118,7 +133,7 @@ async def serve_detection_image(filename: str):
 
 CLIP_DIR = Path("/data/visionguard/clips")
 
-@router.get("/clips/{filename}")
+@router.get("/clips/{filename}", dependencies=[Depends(media_access)])
 async def serve_clip_file(filename: str):
     """Serve a recorded video clip file."""
     if ".." in filename or "/" in filename or "\\" in filename:
@@ -135,7 +150,7 @@ async def serve_clip_file(filename: str):
     )
 
 
-@router.get("/boxes")
+@router.get("/boxes", dependencies=[Depends(get_current_user)])
 async def get_live_boxes(
     camera_id: Optional[str] = Query(None, description="Filter by camera ID"),
     limit: int = Query(10, ge=1, le=50, description="Number of recent detections"),

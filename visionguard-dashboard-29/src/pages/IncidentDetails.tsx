@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useSettings } from '@/hooks/useSettings';
 import { useProfile } from '@/hooks/useProfile';
 import { formatDateTime, formatTimeString } from '@/lib/utils';
-import { API_ENDPOINTS, buildApiUrl } from '@/config/api';
+import { API_ENDPOINTS } from '@/config/api';
+import { mediaUrl } from '@/lib/authToken';
 import { apiService } from '@/services/api.service';
 import {
   ChevronLeft,
@@ -228,11 +229,7 @@ export default function IncidentDetails() {
     );
   }
 
-  const getMediaUrl = (url: string | null) => {
-    if (!url) return undefined;
-    if (url.startsWith('http')) return url;
-    return buildApiUrl(url);
-  };
+  const getMediaUrl = (url: string | null) => mediaUrl(url);
 
   const handleDownloadEvidence = async () => {
     try {

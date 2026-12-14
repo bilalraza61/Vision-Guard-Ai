@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { buildApiUrl } from '@/config/api';
+import { connectAuthedSse } from '@/lib/authedEventSource';
 
 /**
  * Global SSE Hook
@@ -20,11 +20,9 @@ export function useGlobalSSE() {
     // Only open one connection
     if (isConnected.current) return;
 
-    const sseUrl = buildApiUrl('/stream/global');
-    const eventSource = new EventSource(sseUrl);
     isConnected.current = true;
 
-    eventSource.onmessage = (event) => {
+    const onMessage = (event: MessageEvent) => {
       try {
         const payload = JSON.parse(event.data);
 
@@ -154,13 +152,14 @@ export function useGlobalSSE() {
       }
     };
 
-    eventSource.onerror = (error) => {
-      console.error('[Global SSE] Connection lost. Reconnecting...', error);
-      // EventSource auto-reconnects, but we log it
-    };
+    // Reconnects with a fresh token after errors (tokens expire hourly).
+    const close = connectAuthedSse('/stream/global', {
+      onMessage,
+      onError: (error) => console.error('[Global SSE] Connection lost. Reconnecting...', error),
+    });
 
     return () => {
-      eventSource.close();
+      close();
       isConnected.current = false;
     };
   }, [queryClient]);

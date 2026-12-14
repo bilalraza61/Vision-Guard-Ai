@@ -25,6 +25,7 @@ from ..models.cameras import (
     AllCamerasStatusResponse
 )
 from ..utils.logging import get_logger
+from ..auth import get_current_user, require_manager
 
 router = APIRouter(prefix="/cameras", tags=["Cameras"])
 logger = get_logger(__name__)
@@ -33,7 +34,7 @@ logger = get_logger(__name__)
 CAMERAS_JSON_PATH = Path("/app/cameras.json")
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(get_current_user)])
 async def list_cameras(
     camera_manager: CameraManager = Depends(get_camera_manager)
 ) -> List[dict]:
@@ -131,7 +132,7 @@ async def list_cameras(
     return result
 
 
-@router.post("/register", response_model=CameraResponse)
+@router.post("/register", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def register_camera(
     request: CameraRegisterRequest,
     camera_manager: CameraManager = Depends(get_camera_manager)
@@ -208,7 +209,7 @@ async def register_camera(
         )
 
 
-@router.delete("/{camera_id}", response_model=CameraResponse)
+@router.delete("/{camera_id}", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def unregister_camera(
     camera_id: str = PathParam(..., description="Camera ID to unregister"),
     camera_manager: CameraManager = Depends(get_camera_manager)
@@ -243,7 +244,7 @@ async def unregister_camera(
         )
 
 
-@router.post("/{camera_id}/start", response_model=CameraResponse)
+@router.post("/{camera_id}/start", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def start_camera(
     camera_id: str = PathParam(..., description="Camera ID to start"),
     camera_manager: CameraManager = Depends(get_camera_manager)
@@ -279,7 +280,7 @@ async def start_camera(
     return CameraResponse(**result)
 
 
-@router.post("/{camera_id}/stop", response_model=CameraResponse)
+@router.post("/{camera_id}/stop", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def stop_camera(
     camera_id: str = PathParam(..., description="Camera ID to stop"),
     camera_manager: CameraManager = Depends(get_camera_manager)
@@ -329,7 +330,7 @@ async def stop_camera(
     return CameraResponse(**result)
 
 
-@router.post("/start-all", response_model=CameraResponse)
+@router.post("/start-all", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def start_all_cameras(
     camera_manager: CameraManager = Depends(get_camera_manager)
 ) -> CameraResponse:
@@ -347,7 +348,7 @@ async def start_all_cameras(
     )
 
 
-@router.post("/stop-all", response_model=CameraResponse)
+@router.post("/stop-all", dependencies=[Depends(require_manager)], response_model=CameraResponse)
 async def stop_all_cameras(
     camera_manager: CameraManager = Depends(get_camera_manager)
 ) -> CameraResponse:
@@ -365,7 +366,7 @@ async def stop_all_cameras(
     )
 
 
-@router.get("/status")
+@router.get("/status", dependencies=[Depends(get_current_user)])
 async def get_all_cameras_status(
     camera_manager: CameraManager = Depends(get_camera_manager)
 ) -> dict:
@@ -375,7 +376,7 @@ async def get_all_cameras_status(
     return camera_manager.get_all_status()
 
 
-@router.get("/{camera_id}/status")
+@router.get("/{camera_id}/status", dependencies=[Depends(get_current_user)])
 async def get_camera_status(
     camera_id: str = PathParam(..., description="Camera ID"),
     camera_manager: CameraManager = Depends(get_camera_manager)

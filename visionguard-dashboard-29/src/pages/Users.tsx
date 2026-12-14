@@ -61,7 +61,9 @@ function AddUserModal({ onClose, onSuccess }: AddUserModalProps) {
 
       if (error) throw error;
 
-      toast.success(`User "${form.name}" invited successfully!`);
+      // For security the database creates every new account as an inactive viewer
+      // (migrations/003_secure_profiles.sql). An admin sets the role and approves it.
+      toast.success(`User "${form.name}" created. Set their role and activate them in the list.`);
       onSuccess();
       onClose();
     } catch (err: any) {

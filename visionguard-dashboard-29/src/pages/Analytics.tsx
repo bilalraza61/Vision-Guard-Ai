@@ -4,7 +4,8 @@ import { AlertCircle, Clock, Target, Activity, Loader2, RefreshCw } from 'lucide
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { API_ENDPOINTS, buildApiUrl } from '@/config/api';
+import { API_ENDPOINTS } from '@/config/api';
+import { connectAuthedSse } from '@/lib/authedEventSource';
 import { apiService } from '@/services/api.service';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,10 +88,7 @@ export default function Analytics() {
   useEffect(() => {
     if (!supportsSse) return;
 
-    const url = buildApiUrl('/stream');
-    const es = new EventSource(url);
-
-    es.onmessage = (evt) => {
+    const onMessage = (evt: MessageEvent) => {
       try {
         const parsed = JSON.parse(evt.data);
         if (parsed?.status) {
@@ -102,12 +100,11 @@ export default function Analytics() {
       }
     };
 
-    es.onerror = () => {
-      setSseError(new Error('SSE stream disconnected'));
-      es.close();
-    };
-
-    return () => es.close();
+    return connectAuthedSse(
+      '/stream',
+      { onMessage, onError: () => setSseError(new Error('SSE stream disconnected')) },
+      { reconnect: false },
+    );
   }, [supportsSse]);
 
   const usePollingForStatus = !supportsSse || sseError != null;

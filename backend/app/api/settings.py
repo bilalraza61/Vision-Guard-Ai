@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from ..core.database import db
-from ..auth import admin_jwt_required
+from ..auth import get_current_user, require_admin
 from ..utils.logging import get_logger
 from ..core.config import get_redis_config
 from ..services.settings_defaults import (
@@ -141,7 +141,7 @@ class SettingsPayload(BaseModel):
 # ------------------------------------------------------------------ #
 
 @router.get("")
-async def get_settings(_user=Depends(admin_jwt_required)):
+async def get_settings(_user=Depends(get_current_user)):
     """Return the current settings, merged with defaults."""
     try:
         return await _read_settings()
@@ -152,13 +152,13 @@ async def get_settings(_user=Depends(admin_jwt_required)):
 
 
 @router.get("/defaults")
-async def get_defaults(_user=Depends(admin_jwt_required)):
+async def get_defaults(_user=Depends(get_current_user)):
     """Return hard-coded default settings (useful for the Reset button)."""
     return _load_default_settings()
 
 
 @router.get("/gdpr/export")
-async def export_gdpr_data(_user=Depends(admin_jwt_required)):
+async def export_gdpr_data(_user=Depends(require_admin)):
     """
     GDPR Right to Data Portability (Article 20).
     Export all audit logs, events, alerts, contacts, settings, and camera details.
@@ -208,7 +208,7 @@ async def export_gdpr_data(_user=Depends(admin_jwt_required)):
 @router.put("")
 async def update_settings(
     payload: SettingsPayload,
-    _user=Depends(admin_jwt_required),
+    _user=Depends(require_admin),
 ):
     """Save the supplied settings to the database and sync to Redis."""
     try:
@@ -226,7 +226,7 @@ async def update_settings(
 
 
 @router.post("/reset")
-async def reset_settings(_user=Depends(admin_jwt_required)):
+async def reset_settings(_user=Depends(require_admin)):
     """Reset settings to defaults in DB and sync to Redis."""
     try:
         defaults = _load_default_settings()
@@ -257,7 +257,7 @@ _RESET_ALLOWED_SECTIONS = {
 @router.post("/reset-sections")
 async def reset_settings_sections(
     payload: ResetSectionsPayload,
-    _user=Depends(admin_jwt_required),
+    _user=Depends(require_admin),
 ):
     """Reset multiple settings sections in one atomic write (e.g. Models tab)."""
     if not payload.sections:
@@ -283,7 +283,7 @@ async def reset_settings_sections(
 
 
 @router.post("/reset/{section}")
-async def reset_settings_section(section: str, _user=Depends(admin_jwt_required)):
+async def reset_settings_section(section: str, _user=Depends(require_admin)):
     """
     Reset one settings section to env-driven defaults.
 

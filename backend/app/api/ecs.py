@@ -12,12 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..services.ecs_manager import get_ecs_manager, ECSManager
 from ..models.ecs import ECSStartRequest, ECSControlResponse, ECSStatusResponse
 from ..utils.logging import get_logger
+from ..auth import get_current_user, require_manager
 
 router = APIRouter(prefix="/ecs", tags=["ECS"])
 logger = get_logger(__name__)
 
 
-@router.post("/start", response_model=ECSControlResponse)
+@router.post("/start", dependencies=[Depends(require_manager)], response_model=ECSControlResponse)
 async def start_ecs(
     request: ECSStartRequest = None,
     ecs_manager: ECSManager = Depends(get_ecs_manager)
@@ -60,7 +61,7 @@ async def start_ecs(
     return ECSControlResponse(**result)
 
 
-@router.post("/stop", response_model=ECSControlResponse)
+@router.post("/stop", dependencies=[Depends(require_manager)], response_model=ECSControlResponse)
 async def stop_ecs(
     ecs_manager: ECSManager = Depends(get_ecs_manager)
 ) -> ECSControlResponse:
@@ -77,7 +78,7 @@ async def stop_ecs(
     return ECSControlResponse(**result)
 
 
-@router.post("/restart", response_model=ECSControlResponse)
+@router.post("/restart", dependencies=[Depends(require_manager)], response_model=ECSControlResponse)
 async def restart_ecs(
     ecs_manager: ECSManager = Depends(get_ecs_manager)
 ) -> ECSControlResponse:
@@ -100,7 +101,7 @@ async def restart_ecs(
     return ECSControlResponse(**result)
 
 
-@router.get("/status", response_model=ECSStatusResponse)
+@router.get("/status", dependencies=[Depends(get_current_user)], response_model=ECSStatusResponse)
 async def get_ecs_status(
     ecs_manager: ECSManager = Depends(get_ecs_manager)
 ) -> ECSStatusResponse:

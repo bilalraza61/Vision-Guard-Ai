@@ -1,5 +1,6 @@
 ﻿import asyncio
 import hashlib
+import secrets
 import json
 import logging
 import os
@@ -15,6 +16,7 @@ import psutil
 from .config import AlertConfig
 from .repository import AlertRepository
 from .notifier import AlertNotifier
+from .push import PushNotifier
 
 # Add parent directory to sys.path for database access
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -55,6 +57,7 @@ class AlertWorker:
         self.config = config
         self.repo = AlertRepository(config)
         self.notifier = AlertNotifier(config)
+        self.push = PushNotifier()
         self.redis = None
         self.contacts = []
         self._last_cache_update = 0
@@ -146,8 +149,8 @@ class AlertWorker:
             "FRONTEND_URL", "http://localhost:8080").rstrip("/")
 
         # --- SECURE TOKEN GENERATION (1 per event, stored in Redis with 1-hour TTL) ---
-        token_payload = f"{event_id}:{os.getenv('SECRET_KEY', 'visionguard-secret')}"
-        secure_token = hashlib.sha256(token_payload.encode()).hexdigest()[:32]
+        # Random per event: the old hash of event_id + a default secret was guessable.
+        secure_token = secrets.token_hex(16)
         redis_key = f"vg:public_token:{event_id}"
         try:
             await self.redis.setex(redis_key, 3600, secure_token)  # 1-hour TTL
@@ -190,6 +193,9 @@ class AlertWorker:
             logger.info(
                 f"Skipping event {event_id}: severity '{severity}' is below global threshold '{global_threshold}'")
             return
+
+        # Mobile push to the VGAI-mobile app (independent of alert contacts)
+        await self.push.send_incident(event, cam_id)
 
         tasks = []
         for contact in self.contacts:

@@ -41,6 +41,7 @@ from app.core.lifecycle import lifespan
 from app.api import system, ecs, cameras, events, detections, stream, alerts, zones
 from app.api.settings import router as settings_router
 from app.utils.logging import setup_logging, get_logger
+from app.auth import check_auth_configuration
 
 # Initialize logging early
 settings = get_settings()
@@ -88,13 +89,24 @@ This backend supervises external services - it does NOT perform:
     # (Prometheus metrics wired via Instrumentator() after routes are registered)
     
     # Add CORS middleware
+    # Only these browser origins may call the API (the mobile app is not a browser
+    # and is unaffected). Comma-separated, e.g. "http://192.168.1.10:5173".
+    cors_origins = [
+        o.strip()
+        for o in os.getenv(
+            "VG_CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080",
+        ).split(",")
+        if o.strip()
+    ]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Configure properly for production
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=cors_origins,
+        allow_credentials=False,  # auth uses bearer tokens, not cookies
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
+    check_auth_configuration()
 
     # Include routers
     app.include_router(system.router)

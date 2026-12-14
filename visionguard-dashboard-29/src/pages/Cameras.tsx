@@ -5,7 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, Play, Square, Loader2, RefreshCw, Trash2, Pencil, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { API_ENDPOINTS, API_CONFIG } from '@/config/api';
+import { API_ENDPOINTS } from '@/config/api';
+import { connectAuthedSse } from '@/lib/authedEventSource';
 import { apiService } from '@/services/api.service';
 import type { Camera, ZoneApiResponse } from '@/types';
 import {
@@ -94,11 +95,7 @@ export default function Cameras() {
 
   // Listen to SSE system stream for real-time camera status updates
   useEffect(() => {
-    // Point directly at the FastAPI backend stream endpoint
-    const streamUrl = `${API_CONFIG.baseUrl}/api/v1/system/stream`;
-    const eventSource = new EventSource(streamUrl);
-    
-    eventSource.onmessage = (event) => {
+    const onMessage = (event: MessageEvent) => {
       try {
         const payload = JSON.parse(event.data);
         if (payload?.metrics?.cameras) {
@@ -112,9 +109,7 @@ export default function Cameras() {
       }
     };
 
-    return () => {
-      eventSource.close();
-    };
+    return connectAuthedSse('/stream', { onMessage });
   }, [refetch]);
 
   // Fetch zones for zone selection dropdown
