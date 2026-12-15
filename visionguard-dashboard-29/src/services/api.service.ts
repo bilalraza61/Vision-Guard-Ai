@@ -1,4 +1,5 @@
 import { API_CONFIG, buildApiUrl } from '@/config/api';
+import { getAccessToken } from '@/lib/authToken';
 import type { ApiResponse } from '@/types';
 
 // Token storage abstraction - can be swapped for more secure storage
@@ -31,18 +32,7 @@ class ApiService {
   private requestInterceptors: RequestInterceptor[] = [];
   private responseInterceptors: ResponseInterceptor[] = [];
 
-  constructor() {
-    // Add default auth interceptor
-    this.addRequestInterceptor((config) => {
-      const token = tokenStorage.getAccessToken();
-      if (token) {
-        const headers = new Headers(config.headers);
-        headers.set('Authorization', `Bearer ${token}`);
-        return { ...config, headers };
-      }
-      return config;
-    });
-  }
+  // The Supabase access token is attached in request(); see getAccessToken().
 
   addRequestInterceptor(interceptor: RequestInterceptor): void {
     this.requestInterceptors.push(interceptor);
@@ -67,6 +57,14 @@ class ApiService {
         ...options.headers,
       },
     };
+
+    // Authenticate with the signed-in user's Supabase session (auto-refreshed).
+    const accessToken = await getAccessToken();
+    if (accessToken) {
+      const headers = new Headers(config.headers);
+      headers.set('Authorization', `Bearer ${accessToken}`);
+      config = { ...config, headers };
+    }
 
     for (const interceptor of this.requestInterceptors) {
       config = interceptor(config);

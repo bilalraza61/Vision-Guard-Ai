@@ -84,3 +84,5 @@ scripts/
 
 # Video files
 *.mp4
+# Firebase service account for mobile push (never commit)
+firebase-service-account.json

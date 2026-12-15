@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2, RefreshCw, Save, RotateCcw, Bell, ShieldCheck, Mail, Phone, Plus, Trash2, Download, FileJson, Camera, Activity } from 'lucide-react';
 import { apiService } from '@/services/api.service';
-import { buildApiUrl } from '@/config/api';
+import { connectAuthedSse } from '@/lib/authedEventSource';
 import { formatTimeString } from '@/lib/utils';
 import type {
   AlertSettings,
@@ -382,10 +382,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const sseUrl = buildApiUrl('/stream');
-    const eventSource = new EventSource(sseUrl);
-
-    eventSource.onmessage = (event) => {
+    const onMessage = (event: MessageEvent) => {
       try {
         const data = JSON.parse(event.data);
         if (data.status) {
@@ -399,14 +396,10 @@ export default function Settings() {
       }
     };
 
-    eventSource.onerror = (error) => {
-      console.error("SSE Connection Error", error);
-      eventSource.close();
-    };
-
-    return () => {
-      eventSource.close();
-    };
+    return connectAuthedSse('/stream', {
+      onMessage,
+      onError: (error) => console.error("SSE Connection Error", error),
+    });
   }, [queryClient]);
 
   const isSystemLoading = healthLoading || statusLoading || metricsLoading;

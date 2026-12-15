@@ -2,13 +2,14 @@ import json
 import uuid
 from datetime import datetime, timezone
 from typing import List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 import redis as redis_lib
 
 from ..models.zones import ZoneCreate, ZoneUpdate, ZoneResponse, ZoneListResponse
 from ..core.database import db
 from ..core.config import get_redis_config
 from ..utils.logging import get_logger
+from ..auth import get_current_user, require_manager
 
 router = APIRouter(prefix="/api/v1/zones", tags=["Zones"])
 logger = get_logger(__name__)
@@ -23,7 +24,7 @@ def _row_to_dict(row) -> dict:
     return d
 
 
-@router.get("", response_model=ZoneListResponse)
+@router.get("", dependencies=[Depends(get_current_user)], response_model=ZoneListResponse)
 async def list_zones():
     try:
         rows = await db.fetch_all("SELECT * FROM zones ORDER BY created_at DESC")
@@ -34,7 +35,7 @@ async def list_zones():
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
-@router.post("", response_model=ZoneResponse)
+@router.post("", dependencies=[Depends(require_manager)], response_model=ZoneResponse)
 async def create_zone(zone: ZoneCreate):
     zone_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
@@ -55,7 +56,7 @@ async def create_zone(zone: ZoneCreate):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
-@router.put("/{zone_id}", response_model=ZoneResponse)
+@router.put("/{zone_id}", dependencies=[Depends(require_manager)], response_model=ZoneResponse)
 async def update_zone(zone_id: str, patch: ZoneUpdate):
     existing = await db.fetch_one("SELECT * FROM zones WHERE id = $1", zone_id)
     if not existing:
@@ -84,7 +85,7 @@ async def update_zone(zone_id: str, patch: ZoneUpdate):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
-@router.delete("/{zone_id}")
+@router.delete("/{zone_id}", dependencies=[Depends(require_manager)])
 async def delete_zone(zone_id: str):
     try:
         # Also remove zone_id from cameras

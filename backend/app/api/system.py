@@ -25,6 +25,7 @@ from ..services.camera_manager import get_camera_manager, CameraManager
 from ..models.system import HealthResponse, StatusResponse, MetricsResponse, ComponentStatus
 from ..utils.logging import get_logger
 from ..utils.metrics_utils import aggregate_project_metrics
+from ..auth import get_current_user
 
 router = APIRouter(tags=["System"])
 logger = get_logger(__name__)
@@ -118,7 +119,7 @@ async def health_check(
     )
 
 
-@router.get("/status", response_model=StatusResponse)
+@router.get("/status", dependencies=[Depends(get_current_user)], response_model=StatusResponse)
 async def system_status(
     ecs_manager: ECSManager = Depends(get_ecs_manager),
     camera_manager: CameraManager = Depends(get_camera_manager),
@@ -237,8 +238,8 @@ async def system_status(
     )
 
 
-@router.get("/system/metrics", response_model=MetricsResponse)
-@router.get("/system-metrics", response_model=MetricsResponse)
+@router.get("/system/metrics", dependencies=[Depends(get_current_user)], response_model=MetricsResponse)
+@router.get("/system-metrics", dependencies=[Depends(get_current_user)], response_model=MetricsResponse)
 async def system_metrics(
     ecs_manager: ECSManager = Depends(get_ecs_manager),
     camera_manager: CameraManager = Depends(get_camera_manager),
@@ -335,7 +336,7 @@ async def system_event_generator(ecs_manager: ECSManager, camera_manager: Camera
         
         await asyncio.sleep(2)
 
-@router.get("/stream")
+@router.get("/stream", dependencies=[Depends(get_current_user)])
 async def system_stream(
     ecs_manager: ECSManager = Depends(get_ecs_manager),
     camera_manager: CameraManager = Depends(get_camera_manager),

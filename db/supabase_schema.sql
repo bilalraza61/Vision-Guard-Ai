@@ -43,7 +43,7 @@ BEGIN
     new.id, 
     new.email, 
     COALESCE(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
-    COALESCE(new.raw_user_meta_data->>'role', 'viewer'),
+    'viewer',  -- never trust client metadata for the role (see migrations/003_secure_profiles.sql)
     'inactive'
   );
   RETURN new;

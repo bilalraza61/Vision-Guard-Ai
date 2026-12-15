@@ -28,7 +28,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { API_ENDPOINTS, buildApiUrl } from '@/config/api';
+import { API_ENDPOINTS } from '@/config/api';
+import { mediaUrl } from '@/lib/authToken';
 import { apiService } from '@/services/api.service';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProfile } from '@/hooks/useProfile';
@@ -125,9 +126,7 @@ function adaptEventToIncident(event: BackendEvent, timezone: string): Incident &
 // ---------------------------------------------------------------------------
 
 function getMediaUrl(url: string | null): string | undefined {
-  if (!url) return undefined;
-  if (url.startsWith('http')) return url;
-  return buildApiUrl(url);
+  return mediaUrl(url);
 }
 
 interface EvidenceModalProps {

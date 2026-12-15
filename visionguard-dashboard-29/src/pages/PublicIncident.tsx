@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { SeverityBadge, StatusBadge } from '@/components/common/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { formatDateTime, formatTimeString } from '@/lib/utils';
-import { API_ENDPOINTS, buildApiUrl, API_CONFIG } from '@/config/api';
+import { API_ENDPOINTS, API_CONFIG } from '@/config/api';
+import { mediaUrl } from '@/lib/authToken';
 import { apiService } from '@/services/api.service';
 import {
   ChevronLeft,
@@ -228,11 +229,9 @@ export default function PublicIncident() {
     );
   }
 
-  const getMediaUrl = (url: string | null) => {
-    if (!url) return undefined;
-    if (url.startsWith('http')) return url;
-    return buildApiUrl(url);
-  };
+  // Backend-served media is authorised by this public link's event id + token.
+  const getMediaUrl = (url: string | null) =>
+    id && token ? mediaUrl(url, { eventId: id, token }) : undefined;
 
   const handleAcknowledge = () => {
     acknowledgeMutation.mutate();

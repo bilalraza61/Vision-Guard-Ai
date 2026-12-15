@@ -8,8 +8,14 @@ from ..models.alerts import (
 )
 from ..core.database import db
 from ..utils.logging import get_logger
+from ..auth import require_admin
 
-router = APIRouter(prefix="/api/v1/alert-recipients", tags=["Alert Recipients"])
+# Contact details (phones, emails) are admin-only, matching the dashboard.
+router = APIRouter(
+    prefix="/api/v1/alert-recipients",
+    tags=["Alert Recipients"],
+    dependencies=[Depends(require_admin)],
+)
 logger = get_logger(__name__)
 
 @router.get("", response_model=AlertContactListResponse)

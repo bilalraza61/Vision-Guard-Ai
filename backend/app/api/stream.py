@@ -19,6 +19,7 @@ from ..services.db_reader import get_db_reader
 from ..core.config import get_settings, Settings
 from .detections import get_live_boxes
 from alerts.repository import AlertRepository
+from ..auth import get_current_user
 
 router = APIRouter(prefix="/stream", tags=["Stream"])
 
@@ -80,7 +81,7 @@ async def global_event_generator(
         # Push every 1.5 seconds to match the previous bounding box polling rate
         await asyncio.sleep(1.5)
 
-@router.get("/global")
+@router.get("/global", dependencies=[Depends(get_current_user)])
 async def global_stream(
     request: Request,
     ecs_manager: ECSManager = Depends(get_ecs_manager),

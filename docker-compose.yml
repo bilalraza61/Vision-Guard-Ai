@@ -54,7 +54,7 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
       - POSTGRES_DB=${POSTGRES_DB:-visionguard}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - vg-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -108,7 +108,7 @@ services:
     networks:
       - visionguard
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     volumes:
       - redis-data:/data
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
@@ -142,6 +142,12 @@ services:
     environment:
       - VG_HOST=0.0.0.0
       - VG_PORT=8000
+      # API authentication: Supabase project used by the dashboard and mobile app
+      - VG_SUPABASE_URL=${VG_SUPABASE_URL:-}
+      - VG_SUPABASE_ANON_KEY=${VG_SUPABASE_ANON_KEY:-}
+      - VG_SUPABASE_JWT_SECRET=${VG_SUPABASE_JWT_SECRET:-}
+      - VG_AUTH_DISABLED=${VG_AUTH_DISABLED:-false}
+      - VG_CORS_ORIGINS=${VG_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
       - VG_REDIS_HOST=redis
       - VG_REDIS_PORT=6379
       - VG_ENVIRONMENT=${VG_ENVIRONMENT:-production}
@@ -499,7 +505,7 @@ services:
     networks:
       - visionguard
     ports:
-      - "${DEBUG_UI_PORT:-8501}:8501"
+      - "127.0.0.1:${DEBUG_UI_PORT:-8501}:8501"
     volumes:
       - ./data:/data/visionguard:ro
       - ./cameras.json:/app/cameras.json:ro
@@ -548,6 +554,9 @@ services:
       - VG_GMAIL_PASSWORD=${VG_GMAIL_PASSWORD}
       - VG_CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:8080}
+      # Mobile push (VGAI-mobile). Put the Firebase service-account JSON in the repo root.
+      - VG_FCM_CREDENTIALS=${VG_FCM_CREDENTIALS:-/app/firebase-service-account.json}
+      - VG_FCM_TOPIC=${VG_FCM_TOPIC:-visionguard_alerts}
     depends_on:
       redis:
         condition: service_healthy
@@ -582,7 +591,7 @@ services:
     networks:
       - visionguard
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       # Alerting rules referenced by rule_files: in prometheus.yml. Without this
@@ -604,7 +613,7 @@ services:
     networks:
       - visionguard
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3000}
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
@@ -626,7 +635,7 @@ services:
     environment:
       - REDIS_ADDR=redis:6379
     ports:
-      - "9121:9121"
+      - "127.0.0.1:9121:9121"
     depends_on:
       redis:
         condition: service_healthy
@@ -640,7 +649,7 @@ services:
     environment:
       - DATA_SOURCE_NAME=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-visionguard}?sslmode=disable
     ports:
-      - "9187:9187"
+      - "127.0.0.1:9187:9187"
     depends_on:
       postgres:
         condition: service_healthy
