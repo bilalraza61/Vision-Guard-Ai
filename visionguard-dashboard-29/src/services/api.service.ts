@@ -1,6 +1,9 @@
 import { API_CONFIG, buildApiUrl } from '@/config/api';
 import { getAccessToken } from '@/lib/authToken';
 import type { ApiResponse } from '@/types';
+import { ApiError, classifyHttpError, classifyNetworkError, type ApiErrorKind } from '@/lib/apiError';
+
+type ApiResult<T> = ApiResponse<T> & { errorKind?: ApiErrorKind; status?: number };
 
 // Token storage abstraction - can be swapped for more secure storage
 const tokenStorage = {
@@ -28,6 +31,14 @@ type RequestInterceptor = (config: RequestInit) => RequestInit;
 // Response interceptor type
 type ResponseInterceptor = (response: Response) => Response | Promise<Response>;
 
+function toApiError(response: ApiResult<unknown>): ApiError {
+  return new ApiError(
+    response.error || 'The server returned an empty response.',
+    response.errorKind ?? 'unknown',
+    response.status,
+  );
+}
+
 class ApiService {
   private requestInterceptors: RequestInterceptor[] = [];
   private responseInterceptors: ResponseInterceptor[] = [];
@@ -45,7 +56,7 @@ class ApiService {
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
-  ): Promise<ApiResponse<T>> {
+  ): Promise<ApiResult<T>> {
     const url = buildApiUrl(endpoint);
 
     // Apply request interceptors
@@ -100,10 +111,13 @@ class ApiService {
           errorMessage = errorData.detail;
         }
 
+        const classified = classifyHttpError(response.status, errorMessage);
         return {
           data: null as T,
           success: false,
-          error: errorMessage,
+          error: classified.message,
+          errorKind: classified.kind,
+          status: response.status,
         };
       }
 
@@ -114,31 +128,19 @@ class ApiService {
       };
     } catch (error) {
       clearTimeout(timeoutId);
-
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          return {
-            data: null as T,
-            success: false,
-            error: 'Request timeout',
-          };
-        }
-        return {
-          data: null as T,
-          success: false,
-          error: error.message,
-        };
-      }
-
+      // fetch() only rejects when no HTTP response arrived at all: the server is
+      // down, unreachable, blocked by CORS, or the request timed out.
+      const classified = classifyNetworkError(error);
       return {
         data: null as T,
         success: false,
-        error: 'An unknown error occurred',
+        error: classified.message,
+        errorKind: classified.kind,
       };
     }
   }
 
-  async get<T>(endpoint: string, params?: Record<string, string>): Promise<ApiResponse<T>> {
+  async get<T>(endpoint: string, params?: Record<string, string>): Promise<ApiResult<T>> {
     const url = params
       ? `${endpoint}?${new URLSearchParams(params).toString()}`
       : endpoint;
@@ -148,12 +150,12 @@ class ApiService {
   async getData<T>(endpoint: string, params?: Record<string, string>): Promise<T> {
     const response = await this.get<T>(endpoint, params);
     if (!response.success || response.data == null) {
-      throw new Error(response.error || 'Request failed');
+      throw toApiError(response);
     }
     return response.data;
   }
 
-  async post<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T>> {
+  async post<T>(endpoint: string, data?: unknown): Promise<ApiResult<T>> {
     return this.request<T>(endpoint, {
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
@@ -163,12 +165,12 @@ class ApiService {
   async postData<T>(endpoint: string, data?: unknown): Promise<T> {
     const response = await this.post<T>(endpoint, data);
     if (!response.success || response.data == null) {
-      throw new Error(response.error || 'Request failed');
+      throw toApiError(response);
     }
     return response.data;
   }
 
-  async put<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T>> {
+  async put<T>(endpoint: string, data?: unknown): Promise<ApiResult<T>> {
     return this.request<T>(endpoint, {
       method: 'PUT',
       body: data ? JSON.stringify(data) : undefined,
@@ -178,12 +180,12 @@ class ApiService {
   async putData<T>(endpoint: string, data?: unknown): Promise<T> {
     const response = await this.put<T>(endpoint, data);
     if (!response.success || response.data == null) {
-      throw new Error(response.error || 'Request failed');
+      throw toApiError(response);
     }
     return response.data;
   }
 
-  async patch<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T>> {
+  async patch<T>(endpoint: string, data?: unknown): Promise<ApiResult<T>> {
     return this.request<T>(endpoint, {
       method: 'PATCH',
       body: data ? JSON.stringify(data) : undefined,
@@ -193,19 +195,19 @@ class ApiService {
   async patchData<T>(endpoint: string, data?: unknown): Promise<T> {
     const response = await this.patch<T>(endpoint, data);
     if (!response.success || response.data == null) {
-      throw new Error(response.error || 'Request failed');
+      throw toApiError(response);
     }
     return response.data;
   }
 
-  async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
+  async delete<T>(endpoint: string): Promise<ApiResult<T>> {
     return this.request<T>(endpoint, { method: 'DELETE' });
   }
 
   async deleteData<T>(endpoint: string): Promise<T> {
     const response = await this.delete<T>(endpoint);
     if (!response.success || response.data == null) {
-      throw new Error(response.error || 'Request failed');
+      throw toApiError(response);
     }
     return response.data;
   }

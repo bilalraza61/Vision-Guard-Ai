@@ -3,6 +3,8 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGlobalSSE } from '@/hooks/useGlobalSSE';
+import { useReconnectRecovery } from '@/hooks/useBackendStatus';
+import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { Loader2 } from 'lucide-react';
 
 export function DashboardLayout() {
@@ -11,6 +13,8 @@ export function DashboardLayout() {
   
   // Initialize Global Server-Sent Events to populate React Query cache automatically
   useGlobalSSE();
+  // Refetch every page's data automatically once a lost backend comes back.
+  useReconnectRecovery();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -34,6 +38,7 @@ export function DashboardLayout() {
     <div className="flex min-h-screen bg-background">
       <Sidebar />
       <main className="flex-1 md:ml-56">
+        <ConnectionBanner />
         <Outlet />
       </main>
     </div>

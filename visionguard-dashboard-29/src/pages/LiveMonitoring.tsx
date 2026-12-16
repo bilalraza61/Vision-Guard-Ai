@@ -1,6 +1,7 @@
 import { Header } from '@/components/layout/Header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { cn } from '@/lib/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { buildApiUrl, API_ENDPOINTS, API_CONFIG } from '@/config/api';
@@ -344,18 +345,19 @@ export default function LiveMonitoring() {
         )}
 
         {/* Error */}
-        {error && (
-          <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-6 text-center">
-            <p className="text-destructive font-medium">{t('monitoring.failedToLoad')}</p>
-            <p className="text-sm text-muted-foreground mt-1">{(error as Error).message}</p>
-            <Button variant="outline" size="sm" className="mt-3" disabled={isLoading || isFetching} onClick={() => refetch()}>
-              <RefreshCw className={cn("h-4 w-4 mr-1.5", (isLoading || isFetching) && "animate-spin")} /> {t('monitoring.retry')}
-            </Button>
+        {error && !cameras && (
+          <div className="dashboard-card">
+            <ErrorState
+              error={error}
+              title={t('monitoring.failedToLoad')}
+              retrying={isFetching}
+              onRetry={() => refetch()}
+            />
           </div>
         )}
 
         {/* Camera grid */}
-        {!isLoading && !error && enabledCameras.length > 0 && (
+        {!isLoading && (!error || cameras) && enabledCameras.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {enabledCameras.map(camera => (
               <CameraFeed

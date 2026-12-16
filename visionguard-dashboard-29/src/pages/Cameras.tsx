@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Play, Square, Loader2, RefreshCw, Trash2, Pencil, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -200,17 +201,12 @@ export default function Cameras() {
   const cameras = data?.map(adaptCamera) ?? [];
   const onlineCount = cameras.filter((c) => c.status === 'online').length;
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="min-h-screen">
         <Header title={t('cameras.title')} showDateNav={false} />
-        <div className="p-6 flex flex-col items-center justify-center gap-4 min-h-[60vh]">
-          <p className="text-severity-critical text-lg">{t('common.error')}</p>
-          <p className="text-muted-foreground text-sm">{(error as Error).message}</p>
-          <Button variant="outline" className="gap-2" disabled={isLoading || isFetching} onClick={() => refetch()}>
-            <RefreshCw className={cn("h-4 w-4", (isLoading || isFetching) && "animate-spin")} />
-            {t('common.retry')}
-          </Button>
+        <div className="p-6">
+          <ErrorState error={error} title="Couldn't load cameras" retrying={isFetching} onRetry={() => refetch()} />
         </div>
       </div>
     );

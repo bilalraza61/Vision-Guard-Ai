@@ -2,6 +2,7 @@ import { Header } from '@/components/layout/Header';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { AlertCircle, Clock, Target, Activity, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { API_ENDPOINTS } from '@/config/api';
@@ -126,7 +127,8 @@ export default function Analytics() {
 
   const isLoading = isStatsLoading || isStatusLoading;
   const isFetching = isStatsFetching || isStatusFetching || isCamerasFetching;
-  const error = statsError || statusError || sseError;
+  // SSE failures fall back to polling, so only REST failures count as a page error.
+  const error = statsError || statusError;
 
   const refetchAll = () => {
     refetchStats();
@@ -231,17 +233,12 @@ export default function Analytics() {
     ];
   }, [systemStatus, stats, cameras, settings]);
 
-  if (error) {
+  if (error && !stats) {
     return (
       <div className="min-h-screen">
         <Header title={t('analytics.title')} />
-        <div className="p-6 flex flex-col items-center justify-center gap-4 min-h-[60vh]">
-          <p className="text-severity-critical text-lg">{t('common.error')}</p>
-          <p className="text-muted-foreground text-sm">{(error as Error).message}</p>
-          <Button variant="outline" className="gap-2" disabled={isLoading || isFetching} onClick={refetchAll}>
-            <RefreshCw className={cn("h-4 w-4", (isLoading || isFetching) && "animate-spin")} />
-            {t('common.retry')}
-          </Button>
+        <div className="p-6">
+          <ErrorState error={error} title="Couldn't load analytics" retrying={isFetching} onRetry={refetchAll} />
         </div>
       </div>
     );

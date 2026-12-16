@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { Link } from 'react-router-dom';
 import {
   Select,
@@ -482,19 +483,19 @@ export default function Incidents() {
         )}
 
         {/* Error state */}
-        {error && (
-          <div className="flex flex-col items-center justify-center gap-4 min-h-[40vh]">
-            <p className="text-severity-critical text-lg">Failed to load incidents</p>
-            <p className="text-muted-foreground text-sm">{(error as Error).message}</p>
-            <Button variant="outline" className="gap-2" disabled={isLoading || isFetching} onClick={() => refetch()}>
-              <RefreshCw className={cn("h-4 w-4", (isLoading || isFetching) && "animate-spin")} />
-              Retry
-            </Button>
+        {error && !data && (
+          <div className="dashboard-card">
+            <ErrorState
+              error={error}
+              title="Couldn't load incidents"
+              retrying={isFetching}
+              onRetry={() => refetch()}
+            />
           </div>
         )}
 
         {/* Incidents Table */}
-        {!isLoading && !error && (
+        {!isLoading && (!error || data) && (
           <div className="dashboard-card">
             <div className="overflow-x-auto">
               <table className="data-table">
