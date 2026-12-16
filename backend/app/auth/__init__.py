@@ -21,6 +21,7 @@ Env vars:
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
 import time
@@ -174,6 +175,10 @@ async def authenticate(request: Request, access_token: Optional[str]) -> Current
     if auth_disabled():
         return _DEV_USER
 
+    service = _service_principal(request)
+    if service is not None:
+        return service
+
     token = _extract_token(request, access_token)
     if not token:
         raise _unauthorized("Not signed in")
@@ -198,6 +203,30 @@ async def authenticate(request: Request, access_token: Optional[str]) -> Current
     if user.status != "active":
         raise HTTPException(status_code=403, detail="Account is awaiting approval")
     return user
+
+
+# --------------------------------------------------------------------- #
+# Internal services                                                      #
+# --------------------------------------------------------------------- #
+
+SERVICE_TOKEN_HEADER = "X-VG-Service-Token"
+
+# Internal containers (e.g. camera capture) act with manager rights: they may
+# read and start/stop cameras, but never manage users or settings.
+_SERVICE_USER = CurrentUser(id="service", email="", name="VisionGuard internal service",
+                            role="manager", status="active")
+
+
+def _service_principal(request: Request) -> Optional[CurrentUser]:
+    """The internal-service identity, if the request carries the shared token."""
+    expected = _env("VG_INTERNAL_TOKEN")
+    presented = request.headers.get(SERVICE_TOKEN_HEADER, "")
+    if not expected or not presented:
+        return None
+    if hmac.compare_digest(presented.encode(), expected.encode()):
+        return _SERVICE_USER
+    logger.warning("Rejected request with an invalid internal service token")
+    return None
 
 
 # --------------------------------------------------------------------- #

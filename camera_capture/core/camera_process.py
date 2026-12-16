@@ -286,7 +286,10 @@ class CameraProcess:
                             backend_host = os.getenv("BACKEND_HOST", "backend")
                             backend_port = os.getenv("BACKEND_PORT", "8000")
                             url = f"http://{backend_host}:{backend_port}/cameras/{self.camera_config.camera_id}/stop"
-                            req = urllib.request.Request(url, method="POST")
+                            token = os.getenv("VG_INTERNAL_TOKEN", "")
+                            req = urllib.request.Request(
+                                url, method="POST",
+                                headers={"X-VG-Service-Token": token} if token else {})
                             urllib.request.urlopen(req, timeout=5.0)
                             self.logger.info(
                                 "Successfully notified backend to stop local video camera.")
@@ -345,7 +348,10 @@ class CameraProcess:
                             backend_host = os.getenv("BACKEND_HOST", "backend")
                             backend_port = os.getenv("BACKEND_PORT", "8000")
                             url = f"http://{backend_host}:{backend_port}/cameras/{self.camera_config.camera_id}/stop"
-                            req = urllib.request.Request(url, method="POST")
+                            token = os.getenv("VG_INTERNAL_TOKEN", "")
+                            req = urllib.request.Request(
+                                url, method="POST",
+                                headers={"X-VG-Service-Token": token} if token else {})
                             urllib.request.urlopen(req, timeout=5.0)
                             self.logger.info(
                                 "Successfully notified backend to stop local video camera.")

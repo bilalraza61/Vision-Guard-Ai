@@ -170,6 +170,45 @@ def test_auth_disabled_flag(client, monkeypatch):
     assert client.get("/me").status_code == 200
 
 
+# ------------------------------------------------ internal service token --
+
+SERVICE_TOKEN = "internal-service-token-for-tests-0123456789"
+
+
+def service(token=SERVICE_TOKEN):
+    return {auth.SERVICE_TOKEN_HEADER: token}
+
+
+def test_service_token_acts_as_manager(client, monkeypatch):
+    monkeypatch.setenv("VG_INTERNAL_TOKEN", SERVICE_TOKEN)
+    r = client.get("/me", headers=service())
+    assert r.status_code == 200
+    assert r.json() == {"id": "service", "role": "manager"}
+    assert client.post("/act", headers=service()).status_code == 200
+
+
+def test_service_cannot_do_admin_things(client, monkeypatch):
+    monkeypatch.setenv("VG_INTERNAL_TOKEN", SERVICE_TOKEN)
+    app = client.app
+
+    @app.get("/admin-only")
+    async def admin_only(user: CurrentUser = Depends(auth.require_admin)):
+        return {"ok": True}
+
+    assert client.get("/admin-only", headers=service()).status_code == 403
+
+
+def test_wrong_service_token_is_rejected(client, monkeypatch):
+    monkeypatch.setenv("VG_INTERNAL_TOKEN", SERVICE_TOKEN)
+    assert client.get("/me", headers=service("wrong-token")).status_code == 401
+
+
+def test_service_token_unusable_when_not_configured(client, monkeypatch):
+    monkeypatch.delenv("VG_INTERNAL_TOKEN", raising=False)
+    assert client.get("/me", headers=service("")).status_code == 401
+    assert client.get("/me", headers=service("anything")).status_code == 401
+
+
 # --------------------------------------------- asymmetric (JWKS) tokens --
 
 def test_es256_token_via_jwks(client, monkeypatch):
