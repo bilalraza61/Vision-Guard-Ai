@@ -147,6 +147,8 @@ services:
       - VG_SUPABASE_ANON_KEY=${VG_SUPABASE_ANON_KEY:-}
       - VG_SUPABASE_JWT_SECRET=${VG_SUPABASE_JWT_SECRET:-}
       - VG_AUTH_DISABLED=${VG_AUTH_DISABLED:-false}
+      # Shared secret that lets internal containers (camera) call the API
+      - VG_INTERNAL_TOKEN=${VG_INTERNAL_TOKEN:-}
       - VG_CORS_ORIGINS=${VG_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
       - VG_REDIS_HOST=redis
       - VG_REDIS_PORT=6379
@@ -324,6 +326,7 @@ services:
       # Backend API — camera container queries this for live config (PostgreSQL source of truth)
       - BACKEND_HOST=backend
       - BACKEND_PORT=8000
+      - VG_INTERNAL_TOKEN=${VG_INTERNAL_TOKEN:-}
       - CAMERA_CONFIG_PATH=/app/cameras.json
       - CAMERA_RECONNECT_RETRIES=${CAMERA_RECONNECT_RETRIES:-5}
       - CAMERA_RECONNECT_DELAY_SEC=${CAMERA_RECONNECT_DELAY_SEC:-5}

@@ -115,15 +115,23 @@ def load_cameras_from_json(config_path: str) -> tuple[list, dict]:
     return cameras, global_config
 
 
+def service_auth_headers() -> dict:
+    """Header that authenticates this container to the backend as an internal service."""
+    token = os.getenv("VG_INTERNAL_TOKEN", "")
+    return {"X-VG-Service-Token": token} if token else {}
+
+
 def load_cameras_from_api(backend_host: str, backend_port: str, config_path_fallback: str) -> tuple[list, dict]:
     """Load enabled camera configs from the backend REST API (PostgreSQL single source of truth).
 
     Falls back to cameras.json only if the API is unreachable.
     """
+    import urllib.error
     import urllib.request
     backend_url = f"http://{backend_host}:{backend_port}"
     try:
-        with urllib.request.urlopen(f"{backend_url}/cameras", timeout=10) as resp:
+        req = urllib.request.Request(f"{backend_url}/cameras", headers=service_auth_headers())
+        with urllib.request.urlopen(req, timeout=10) as resp:
             cameras_data = json.loads(resp.read())
         cameras = []
         for cam in cameras_data:
@@ -141,6 +149,14 @@ def load_cameras_from_api(backend_host: str, backend_port: str, config_path_fall
         logger.info(
             f"Loaded {len(cameras)} cameras from backend API ({backend_url}/cameras)")
         return cameras, {}
+    except urllib.error.HTTPError as e:
+        # The backend is up but refused us (e.g. missing/wrong VG_INTERNAL_TOKEN).
+        # Fail closed: falling back to cameras.json here would run cameras the
+        # operator has disabled in the dashboard.
+        logger.error(
+            f"Backend refused the camera list (HTTP {e.code}). Running no cameras. "
+            "Check that VG_INTERNAL_TOKEN is set identically for backend and camera.")
+        return [], {}
     except Exception as e:
         logger.warning(
             f"Failed to load cameras from backend API: {e}. Falling back to {config_path_fallback}")
