@@ -4,6 +4,7 @@ import { SystemUsageCard } from '@/components/dashboard/SystemUsageCard';
 import { RecentIncidentsTable } from '@/components/dashboard/RecentIncidentsTable';
 import { Camera, AlertTriangle, TrendingUp, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { API_ENDPOINTS } from '@/config/api';
@@ -161,17 +162,17 @@ export default function Dashboard() {
 
   const incidents: Incident[] = recentEvents?.events?.map(e => adaptEventToIncident(e, timezone)) ?? [];
 
-  if (statsError) {
+  if (statsError && !stats) {
     return (
       <div className="min-h-screen">
         <Header />
-        <div className="p-6 flex flex-col items-center justify-center gap-4 min-h-[60vh]">
-          <p className="text-severity-critical text-lg">{t('dashboard.failedToLoad')}</p>
-          <p className="text-muted-foreground text-sm">{(statsError as Error).message}</p>
-          <Button variant="outline" className="gap-2" disabled={statsLoading || statsFetching} onClick={() => refetchStats()}>
-            <RefreshCw className={cn("h-4 w-4", (statsLoading || statsFetching) && "animate-spin")} />
-            {t('dashboard.retry')}
-          </Button>
+        <div className="p-6">
+          <ErrorState
+            error={statsError}
+            title={t('dashboard.failedToLoad')}
+            retrying={statsFetching}
+            onRetry={() => refetchStats()}
+          />
         </div>
       </div>
     );

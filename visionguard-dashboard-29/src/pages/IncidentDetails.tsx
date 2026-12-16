@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { Badge } from '@/components/ui/badge';
 import { SeverityBadge, StatusBadge } from '@/components/common/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -12,6 +13,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { formatDateTime, formatTimeString } from '@/lib/utils';
 import { API_ENDPOINTS } from '@/config/api';
 import { mediaUrl } from '@/lib/authToken';
+import { ApiError } from '@/lib/apiError';
 import { apiService } from '@/services/api.service';
 import {
   ChevronLeft,
@@ -150,14 +152,14 @@ export default function IncidentDetails() {
     },
   });
 
-  const { data: incident, isLoading: incidentLoading, error: incidentError } = useQuery({
+  const { data: incident, isLoading: incidentLoading, isFetching: incidentFetching, error: incidentError, refetch: refetchIncident } = useQuery({
     queryKey: ['incident', id],
     queryFn: async () => {
       // Fetch single incident
       // For now we fetch from list and find, but in production we'd have a single GET endpoint
       const response = await apiService.getData<{ events: any[] }>(API_ENDPOINTS.incidents.list, { limit: '100' });
       const event = response.events.find(e => e.id === id);
-      if (!event) throw new Error('Incident not found');
+      if (!event) throw new ApiError('This incident does not exist or is no longer available.', 'not_found', 404);
 
       return {
         id: event.id,
@@ -222,9 +224,13 @@ export default function IncidentDetails() {
   if (incidentError || !incident) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background">
-        <AlertTriangle className="h-12 w-12 text-severity-critical" />
-        <h2 className="text-xl font-bold">Incident Not Found</h2>
-        <Button onClick={() => navigate('/incidents')}>Back to Incidents</Button>
+        <ErrorState
+          error={incidentError ?? new ApiError('This incident does not exist or is no longer available.', 'not_found', 404)}
+          title="Incident not found"
+          retrying={incidentFetching}
+          onRetry={incidentError ? () => refetchIncident() : undefined}
+        />
+        <Button variant="outline" onClick={() => navigate('/incidents')}>Back to Incidents</Button>
       </div>
     );
   }
