@@ -4,6 +4,8 @@ Real-time AI surveillance system that detects fire, weapons, and fallen persons 
 
 **Mobile app (iOS & Android):** [VGAI-mobile](https://github.com/bilalraza61/VGAI-mobile): live alerts, incidents and camera status on your phone.
 
+**Models:** swappable: point each AI worker at your own ONNX or OpenVINO detection model (YOLO-style output). The bundled weapon, fall and fire models are trained with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) and are licensed under AGPL-3.0. The rest of the code is MIT.
+
 ## Architecture Diagram
 
 Below is the definitive data flow and service architecture of the VisionGuard AI system:
