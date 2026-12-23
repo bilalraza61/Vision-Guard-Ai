@@ -2,6 +2,8 @@
 
 Real-time AI surveillance system that detects fire, weapons, and fallen persons from video feeds using CPU-based ONNX inference. Events are stored in PostgreSQL and delivered via a high-performance, real-time notification pipeline.
 
+**Mobile app (iOS & Android):** [VGAI-mobile](https://github.com/bilalraza61/VGAI-mobile): live alerts, incidents and camera status on your phone.
+
 ## Architecture Diagram
 
 Below is the definitive data flow and service architecture of the VisionGuard AI system:
