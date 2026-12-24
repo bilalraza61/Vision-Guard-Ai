@@ -201,6 +201,9 @@ async def authenticate(request: Request, access_token: Optional[str]) -> Current
     if user is None:
         raise HTTPException(status_code=403, detail="No profile for this account")
     if user.status != "active":
+        # A disabled account must stop receiving incident push notifications.
+        from ..api.push import remove_user_devices
+        await remove_user_devices(user.id)
         raise HTTPException(status_code=403, detail="Account is awaiting approval")
     return user
 

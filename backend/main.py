@@ -38,7 +38,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import get_settings
 from app.core.lifecycle import lifespan
-from app.api import system, ecs, cameras, events, detections, stream, alerts, zones
+from app.api import system, ecs, cameras, events, detections, stream, alerts, zones, push
 from app.api.settings import router as settings_router
 from app.utils.logging import setup_logging, get_logger
 from app.auth import check_auth_configuration
@@ -118,6 +118,7 @@ This backend supervises external services - it does NOT perform:
     app.include_router(alerts.router)
     app.include_router(settings_router)
     app.include_router(zones.router)
+    app.include_router(push.router)
 
     # Expose Prometheus metrics — auto-instrumented by prometheus-fastapi-instrumentator.
     # Labels use the route TEMPLATE (e.g. /events/{event_id}), not the raw path, so
