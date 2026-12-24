@@ -98,6 +98,21 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         """)
         logger.info("incident_notes table ready")
 
+        # Mobile push tokens (see app/api/push.py)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS push_devices (
+                token       TEXT PRIMARY KEY,
+                user_id     TEXT NOT NULL,
+                platform    TEXT NOT NULL,
+                created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                last_seen   TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+        await db.execute("""
+            CREATE INDEX IF NOT EXISTS idx_push_devices_user_id ON push_devices(user_id)
+        """)
+        logger.info("push_devices table ready")
+
         # Migrate events table to add status columns if they do not exist
         await db.execute("""
             ALTER TABLE events ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';

@@ -41,9 +41,16 @@ The dashboard now sends the Supabase token:
 - **Backend-served images and clips:** as `?access_token=`.
 - **Public incident page:** its media uses the link's `event_id` and `token`.
 
+## Mobile push: per-device tokens
+
+Push no longer goes to a shared FCM topic, which anyone with the APK's Firebase config could subscribe to.
+- The app registers its own token after sign-in: `POST /api/v1/push/devices` (signed-in, approved users only; internal service tokens are refused). Sign-out calls `POST /api/v1/push/devices/unregister` and deletes the token at Firebase.
+- The alert worker sends only to tokens in the `push_devices` table that checked in within 7 days, and deletes tokens FCM reports as invalid.
+- When a disabled account calls the API, its tokens are deleted.
+- At most 10 tokens per user; registering a token again moves it to the caller.
+
 ## Known remaining limitations
 
 - **Plain HTTP on the local network:** tokens travel unencrypted, so anyone on the same Wi-Fi could read them. Use HTTPS (a reverse proxy or a tunnel) before exposing the backend beyond the local network.
-- **Push uses one FCM topic:** someone who pulls the Firebase config out of the APK could subscribe to it. They would see alert titles (type, severity, camera ID) but no incident data, because that needs a login. The full fix is per-device tokens registered through an authenticated API.
 - **`/metrics` and `/docs` remain public:** they contain no incident data.
 - **`scripts/diagnose.py`:** its calls to `/ecs/status` and `/cameras/status` now need a token.

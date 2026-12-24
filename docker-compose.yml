@@ -559,7 +559,6 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:8080}
       # Mobile push (VGAI-mobile). Put the Firebase service-account JSON in the repo root.
       - VG_FCM_CREDENTIALS=${VG_FCM_CREDENTIALS:-/app/firebase-service-account.json}
-      - VG_FCM_TOPIC=${VG_FCM_TOPIC:-visionguard_alerts}
     depends_on:
       redis:
         condition: service_healthy
